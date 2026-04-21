@@ -36,5 +36,12 @@ Milestone 5 introduces a `ThreadPool` in `src/lib.rs` so the server can handle m
 
 The main insight is how the pieces fit: `mpsc` alone only allows one consumer, so wrapping the receiver in `Arc<Mutex<_>>` is what lets multiple workers pull from the same queue safely. Now if I hit `/sleep` in one tab, the other three workers are still free to serve `/` instantly instead of blocking behind the slow request. Capping the pool at 4 also matters — it prevents a denial-of-service where unlimited threads get spawned under load. It's a nicely small abstraction that solves the exact problem Milestone 4 demonstrated.
 
+## Commit Bonus Reflection notes
+
+For the bonus I added a `build` function as an alternative constructor to `new`. The difference is mostly about failure handling: `new(size)` follows the Rust convention that a `new` shouldn't really fail, so passing `size = 0` just panics via `assert!`. `build(size)` instead returns `Result<ThreadPool, PoolCreationError>`, so a caller can recover gracefully from a bad config value (say, a `0` read from a config file) instead of crashing the whole process. I refactored the shared setup into a private `build_inner` so both constructors reuse the same code.
+
+In `main.rs` I switched from `ThreadPool::new(4)` to `ThreadPool::build(4).unwrap()` to actually use it. The comparison is: `new` is ergonomic when the size is a hardcoded constant (like `4`) because the panic is effectively "programmer error caught early", but `build` is the better choice when the size comes from runtime input where zero is a plausible mistake. Same pattern shows up in the standard library — e.g. `String::from_utf8` returns `Result` while `String::new` can't fail.
+
+
 
 

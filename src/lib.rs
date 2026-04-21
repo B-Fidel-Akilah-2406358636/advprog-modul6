@@ -10,6 +10,9 @@ pub struct ThreadPool {
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
 
+#[derive(Debug)]
+pub struct PoolCreationError;
+
 impl ThreadPool {
     /// Create a new ThreadPool.
     ///
@@ -21,6 +24,21 @@ impl ThreadPool {
     pub fn new(size: usize) -> ThreadPool {
         assert!(size > 0);
 
+        Self::build_inner(size)
+    }
+
+    /// Build a new ThreadPool, returning an error instead of panicking.
+    ///
+    /// Returns `Err(PoolCreationError)` if `size` is zero.
+    pub fn build(size: usize) -> Result<ThreadPool, PoolCreationError> {
+        if size == 0 {
+            return Err(PoolCreationError);
+        }
+
+        Ok(Self::build_inner(size))
+    }
+
+    fn build_inner(size: usize) -> ThreadPool {
         let (sender, receiver) = mpsc::channel();
 
         let receiver = Arc::new(Mutex::new(receiver));
