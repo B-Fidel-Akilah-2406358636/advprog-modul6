@@ -24,3 +24,10 @@ The reason the refactor is needed is duplication — before this, I'd be copy-pa
 
 ![Commit 3 screen capture](commit3ss.png)
 
+## Commit 4 Reflection notes
+
+Milestone 4 adds a `/sleep` route that calls `thread::sleep(Duration::from_secs(10))` before responding. The whole point is to make the bottleneck of a single-threaded server obvious: if I open two browser tabs and hit `/sleep` first, the second tab hitting `/` just sits there waiting, even though `/` is basically instant. The reason is the `for stream in listener.incoming()` loop processes one connection at a time — `handle_connection` has to fully return before the next request is even picked up.
+
+This is a pretty clear motivation for Milestone 5. A real server can't have one slow client freeze everyone else, so we need to run handlers on separate threads (or some kind of async runtime). Good to actually *feel* the problem before throwing a ThreadPool at it.
+
+
