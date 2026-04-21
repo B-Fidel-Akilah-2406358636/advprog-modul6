@@ -15,3 +15,12 @@ For Milestone 2 I made `handle_connection` actually send something back instead 
 The neat takeaway is how little code you need to go from raw socket to a rendering page in the browser. The `Content-Length` header matters more than I thought — without it the browser can just hang waiting for more bytes. Also it's obvious now why the tutorial splits *reading the file* from *building the response*: one is about content, the other is about HTTP framing.
 
 ![Commit 2 screen capture](commit2ss.png)
+
+## Commit 3 Reflection notes
+
+Milestone 3 was about not always returning `hello.html` no matter what. The refactor pulls the request line out (just the first line from `BufReader::lines()`) and uses a `match`-style `if/else` to pick both the `status_line` and the `filename`: `GET / HTTP/1.1` gets the normal `200 OK` with `hello.html`, anything else gets `404 NOT FOUND` with `404.html`. After that the response assembly and `write_all` are unchanged.
+
+The reason the refactor is needed is duplication — before this, I'd be copy-pasting the whole "read file → format response → write" block twice, once per route. By picking `(status_line, filename)` up front and reusing the same response-building code, only the parts that actually differ between routes (status code + file) are branched on. Visiting `/` still shows `Hello!`, and any other URL like `/bad` renders the 404 page.
+
+![Commit 3 screen capture](commit3ss.png)
+
