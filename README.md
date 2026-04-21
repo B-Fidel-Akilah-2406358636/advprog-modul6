@@ -30,4 +30,11 @@ Milestone 4 adds a `/sleep` route that calls `thread::sleep(Duration::from_secs(
 
 This is a pretty clear motivation for Milestone 5. A real server can't have one slow client freeze everyone else, so we need to run handlers on separate threads (or some kind of async runtime). Good to actually *feel* the problem before throwing a ThreadPool at it.
 
+## Commit 5 Reflection notes
+
+Milestone 5 introduces a `ThreadPool` in `src/lib.rs` so the server can handle multiple requests in parallel. On startup, `ThreadPool::new(4)` spins up 4 `Worker` threads that all share a single `mpsc::Receiver<Job>` wrapped in `Arc<Mutex<...>>`. Each worker loops forever, locks the mutex, grabs the next `Job` (a `Box<dyn FnOnce() + Send + 'static>`) off the channel, and runs it. In `main`, instead of calling `handle_connection(stream)` directly, I hand it to `pool.execute(|| handle_connection(stream))`, which boxes the closure and sends it through the channel for whichever worker is free.
+
+The main insight is how the pieces fit: `mpsc` alone only allows one consumer, so wrapping the receiver in `Arc<Mutex<_>>` is what lets multiple workers pull from the same queue safely. Now if I hit `/sleep` in one tab, the other three workers are still free to serve `/` instantly instead of blocking behind the slow request. Capping the pool at 4 also matters — it prevents a denial-of-service where unlimited threads get spawned under load. It's a nicely small abstraction that solves the exact problem Milestone 4 demonstrated.
+
+
 
